@@ -62,7 +62,8 @@ CREATE TABLE citas (
     FOREIGN KEY (paciente_id) REFERENCES pacientes(id),
     FOREIGN KEY (medico_id) REFERENCES medicos(id),
     -- evita dos citas programadas del mismo médico a la misma hora (incluso con peticiones simultáneas)
-    UNIQUE KEY uq_cita_medico_horario (medico_id, fecha_hora, slot_activo)
+    UNIQUE KEY uq_cita_medico_horario (medico_id, fecha_hora, slot_activo),
+    UNIQUE KEY uq_cita_paciente_horario (paciente_id,fecha_hora,slot_activo)
 );
 
 -- Procedimiento Almacenado: Agendar Cita con validación
@@ -75,17 +76,26 @@ CREATE PROCEDURE sp_crear_cita(
     OUT p_resultado VARCHAR(100)
 )
 BEGIN
-    DECLARE v_existe INT;
+    DECLARE v_existe_medico INT;
+    DECLARE v_existe_paciente INT;
 
     -- Verificar que el médico no tenga otra cita en esa hora exacta
-    SELECT COUNT(*) INTO v_existe 
+    SELECT COUNT(*) INTO v_existe_medico 
     FROM citas 
     WHERE medico_id = p_medico_id 
       AND fecha_hora = p_fecha_hora 
       AND estado = 'Programada';
 
-    IF v_existe > 0 THEN
+    SELECT COUNT(*) INTO v_existe_paciente 
+    FROM citas 
+    WHERE paciente_id = p_paciente_id 
+      AND fecha_hora = p_fecha_hora 
+      AND estado = 'Programada';
+
+    IF v_existe_medico > 0 THEN
         SET p_resultado = 'Error: El médico ya tiene una cita en ese horario.';
+    ELSE IF v_existe_paciente > 0 THEN
+        SET p_resultado = 'Error: El paciente ya tiene una cita en ese horario.';
     ELSE
         INSERT INTO citas (paciente_id, medico_id, fecha_hora, motivo)
         VALUES (p_paciente_id, p_medico_id, p_fecha_hora, p_motivo);
@@ -98,7 +108,7 @@ CREATE PROCEDURE sp_obtener_citas_paciente(
     IN p_paciente_id INT
 )
 BEGIN
-    SELECT c.id, c.fecha_hora, c.estado, c.motivo, m.nombre_completo AS medico, e.nombre AS especialidad
+    SELECT c.id, c.paciente_id, c.medico_id, c.fecha_hora, c.estado, c.motivo, m.nombre_completo AS medico, e.nombre AS especialidad
     FROM citas c
     INNER JOIN medicos m ON c.medico_id = m.id
     INNER JOIN especialidades e ON m.especialidad_id = e.id
@@ -111,7 +121,7 @@ CREATE PROCEDURE sp_obtener_citas_medico(
     IN m_medico_id INT
 )
 BEGIN
-    SELECT c.id, c.fecha_hora, c.estado, c.motivo, p.nombre_completo AS paciente
+    SELECT c.id, c.paciente_id, c.medico_id, c.fecha_hora, c.estado, c.motivo, p.nombre_completo AS paciente
     FROM citas c
     INNER JOIN pacientes p ON c.paciente_id = p.id
     WHERE c.medico_id = m_medico_id
@@ -122,19 +132,41 @@ DELIMITER ;
 
 -- Esto es temporal
 
-use citas_medicas;
+USE citas_medicas;
 
-insert into roles (nombre) values ('Administrador');
-insert into roles (nombre) values ('Médico');
-insert into roles (nombre) values ('Paciente');
+INSERT INTO roles (nombre) VALUES ('Administrador');
+INSERT INTO roles (nombre) VALUES ('Médico');
+INSERT INTO roles (nombre) VALUES ('Paciente');
 
-insert into especialidades (nombre) values ('Cardiología');
-insert into especialidades (nombre) values ('Dermatología');
-insert into especialidades (nombre) values ('Pediatría');
+INSERT INTO especialidades (nombre) VALUES ('Cardiología');
+INSERT INTO especialidades (nombre) VALUES ('Dermatología');
+INSERT INTO especialidades (nombre) VALUES ('Pediatría');
+INSERT INTO especialidades (nombre) VALUES ('Medicina General');
 
+INSERT INTO usuarios (username, password, rol_id, activo) VALUES
+    ('admin1','$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi',1,1),
+    ('admin2','$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi',1,1),
+    ('medico1','$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi',2,1),
+    ('medico2','$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi',2,1),
+    ('paciente1','$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi',3,1),
+    ('paciente2','$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi',3,1);
 
--- insert into medicos (especialidad_id, nombre_completo, licencia, telefono) 
+INSERT INTO administradores (usuario_id, nombre_completo) VALUES
+    (1. 'Hernán Rodriguez Torres'),
+    (2, 'Kattia Villalobos Segura');
 
--- values (1, 'Dr. Juan Pérez', 'LIC12345', '555-1234'),
---        (2, 'Dra. María López', 'LIC67890', '555-5678'),
---       (3, 'Dr. Carlos Gómez', 'LIC54321', '555-9876');
+INSERT INTO medicos (usuario_id, especialidad_id, nombre_completo, licencia, telefono) VALUES
+    (3,1, 'Dr. Juan Pérez', 'LIC12345', '5234-1234'),
+    (4,2, 'Dra. María López', 'LIC67890', '4321-5678');
+
+INSERT INTO pacientes (usuario_id, cedula, nombre_completo, fecha_nacimiento, telefono) VALUES
+    (5, '701230456', 'Andrés Soto Lopez', '1999-09-19', '8790-3470'),
+    (6, '109870654', 'Daniela Vargas Molina', '2000-11-21', '6142-5631');
+
+INSERT INTO citas (paciente_id, medico_id, fecha_hora, estado, motivo) VALUES
+    (1,1, DATE_ADD(NOW(), INTERVAL 3 DAY), 'Programada', 'Control general de presion arterial'),
+    (1,2, DATE_ADD(NOW(), INTERVAL 5 HOUR), 'Programada', 'Revision dermatologica urgente'),
+    (2,1, DATE_ADD(NOW(), INTERVAL 5 DAY), 'Programada', 'Electrocardiograma'),
+    (1,1, DATE_SUB(NOW(), INTERVAL 2 DAY), 'Completada', 'Consulta de cardiologia'),
+    (2,2, DATE_ADD(NOW(), INTERVAL 2 DAY), 'Cancelada', 'Cancelada por viaje');
+
