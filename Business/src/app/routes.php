@@ -17,6 +17,7 @@ $app->group('/api', function(RouteCollectorProxy $api) {
         $endpoint->delete('/{id}', Administrador::class . ':delete');
     });
     $api->group('/usuarios', function(RouteCollectorProxy $endpoint) {
+        $endpoint->patch('/password', Usuario::class . ':cambiarPassword');
         $endpoint->patch('/password/{id}', Usuario::class . ':cambiarPassword');
         $endpoint->patch('/reset-password/{id}', Usuario::class . ':reiniciarPassword');
     });
@@ -36,6 +37,7 @@ $app->group('/api', function(RouteCollectorProxy $api) {
     });
     $api->group('/citas', function(RouteCollectorProxy $endpoint) {
         $endpoint->get('/filter/{offset}/{limit}', Citas::class . ':filter');
+        $endpoint->get('/mis-citas', Citas::class . ':misCitas');
         $endpoint->get('/usuario/{rolId}/{usuarioId}', Citas::class . ':readByUsuario');
         $endpoint->get('/paciente/{id}', Citas::class . ':readPaciente');
         $endpoint->get('/medico/{id}', Citas::class . ':readMedico');

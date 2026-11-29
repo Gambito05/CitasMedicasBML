@@ -16,8 +16,7 @@ final class CitasValidator
         return [];
     }
 
-    public function validateCreate(array $data): array
-    {
+    public function validateCreate(array $data): array {
         $errors = [];
         $allowedFields = ['paciente_id', 'medico_id', 'fecha_hora', 'motivo'];
 
@@ -36,15 +35,18 @@ final class CitasValidator
             $errors['fecha_hora'] = 'Debe tener el formato Y-m-d H:i:s.';
         }
 
-        if (array_key_exists('motivo', $data) && $data['motivo'] !== null && !is_string($data['motivo'])) {
-            $errors['motivo'] = 'El motivo debe ser texto o null.';
+        if (array_key_exists('motivo', $data) && $data['motivo'] !== null) {
+            if (!is_string($data['motivo'])) {
+                $errors['motivo'] = 'El motivo debe ser texto o null.';
+            } elseif (mb_strlen($data['motivo']) > 500) {
+                $errors['motivo'] = 'El motivo debe tener máximo 500 caracteres.';
+            }
         }
 
         return $errors;
     }
 
-    public function validateUpdate(array $data): array
-    {
+    public function validateUpdate(array $data): array {
         $allowedFields = ['paciente_id', 'medico_id', 'fecha_hora', 'motivo'];
         $errors = [];
 
@@ -71,8 +73,12 @@ final class CitasValidator
             $errors['fecha_hora'] = 'Debe tener el formato Y-m-d H:i:s.';
         }
 
-        if (array_key_exists('motivo', $data) && $data['motivo'] !== null && !is_string($data['motivo'])) {
-            $errors['motivo'] = 'El motivo debe ser texto o null.';
+        if (array_key_exists('motivo', $data) && $data['motivo'] !== null) {
+            if (!is_string($data['motivo'])) {
+                $errors['motivo'] = 'El motivo debe ser texto o null.';
+            } elseif (mb_strlen($data['motivo']) > 500) {
+                $errors['motivo'] = 'El motivo debe tener máximo 500 caracteres.';
+            }
         }
 
         return $errors;
