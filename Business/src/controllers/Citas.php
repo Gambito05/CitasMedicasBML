@@ -12,24 +12,36 @@ use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 
-final class Citas
-{
-    public function __construct(private ContainerInterface $container)
-    {
-    }
+final class Citas {
+    public function __construct(private ContainerInterface $container) {}
 
-    public function readPaciente(Request $request, Response $response, array $args): Response
-    {
+    public function readPaciente(Request $request, Response $response, array $args): Response {
         return $this->readById($response, $args['id'] ?? null, 'paciente_id', 'citas/paciente/');
     }
 
-    public function readMedico(Request $request, Response $response, array $args): Response
-    {
+    public function readMedico(Request $request, Response $response, array $args): Response {
         return $this->readById($response, $args['id'] ?? null, 'medico_id', 'citas/medico/');
     }
 
-    public function create(Request $request, Response $response, array $args): Response
-    {
+    public function read(Request $request, Response $response, array $args): Response {
+        return $this->readById($response, $args['id'] ?? null, 'id', 'citas/');
+    }
+
+    public function filter(Request $request, Response $response, array $args): Response {
+        try {
+            $dataService = $this->container->get(DataService::class);
+            $path = 'citas/filter/' . rawurlencode($args['offset']) . '/' . rawurlencode($args['limit']);
+
+            $upstream = $dataService->get($path, $request->getQueryParams());
+            return $this->proxyResponse($response, $upstream);
+        } catch (ConnectException) {
+            return $this->json($response, ['error' => 'El servicio de datos no está disponible.'], 502);
+        } catch (RequestException) {
+            return $this->json($response, ['error' => 'No se pudo consultar el servicio de datos.'], 502);
+        }
+    }
+
+    public function create(Request $request, Response $response, array $args): Response {
         $body = $this->readBody($request);
         $data = json_decode($body, true);
         if (!is_array($data) || json_last_error() !== JSON_ERROR_NONE) {
@@ -83,8 +95,165 @@ final class Citas
         }
     }
 
-    private function readById(Response $response, mixed $id, string $field, string $path): Response
+    public function readByUsuario(Request $request, Response $response, array $args): Response
     {
+        $rolId = $args['rolId'] ?? null;
+        $usuarioId = $args['usuarioId'] ?? null;
+
+        $validator = new CitasValidator();
+        $rolErrors = $validator->validateId($rolId, 'rol_id');
+        if ($rolErrors !== []) {
+            return $this->json($response, ['errors' => $rolErrors], 422);
+        }
+        $userErrors = $validator->validateId($usuarioId, 'usuario_id');
+        if ($userErrors !== []) {
+            return $this->json($response, ['errors' => $userErrors], 422);
+        }
+
+        try {
+            $path = 'citas/usuario/' . rawurlencode((string) $rolId) . '/' . rawurlencode((string) $usuarioId);
+            $upstream = $this->container->get(DataService::class)->get($path);
+            return $this->proxyResponse($response, $upstream);
+        } catch (ConnectException) {
+            return $this->json($response, ['error' => 'El servicio de datos no está disponible.'], 502);
+        } catch (RequestException) {
+            return $this->json($response, ['error' => 'No se pudo consultar el servicio de datos.'], 502);
+        }
+    }
+
+    public function cancel(Request $request, Response $response, array $args): Response
+    {
+        $validator = new CitasValidator();
+        $id = $args['id'] ?? null;
+        $idErrors = $validator->validateId($id);
+        if ($idErrors !== []) {
+            return $this->json($response, ['errors' => $idErrors], 422);
+        }
+
+        $claims = $this->getClaims($request);
+        if ($claims['rol_id'] === 2) {
+            return $this->json($response, ['error' => 'Un médico no puede cancelar citas por esta vía.'], 403);
+        }
+
+        try {
+            $dataService = $this->container->get(DataService::class);
+            $citaResp = $dataService->get('citas/' . rawurlencode((string) $id));
+            if ($citaResp->getStatusCode() !== 200) {
+                return $this->proxyResponse($response, $citaResp);
+            }
+
+            $cita = json_decode((string) $citaResp->getBody(), true);
+            if (!is_array($cita)) {
+                return $this->json($response, ['error' => 'No se pudo leer la información de la cita.'], 502);
+            }
+
+            if ($claims['rol_id'] === 3) {
+                $pacienteResp = $dataService->get('pacientes/' . (int) ($cita['paciente_id'] ?? 0));
+                $paciente = json_decode((string) $pacienteResp->getBody(), true);
+                if (!is_array($paciente) || (int) ($paciente['usuario_id'] ?? 0) !== $claims['sub']) {
+                    return $this->json($response, ['error' => 'Solo puede cancelar sus propias citas.'], 403);
+                }
+
+                $horasMin = $this->container->get('config')->horas_min_cancelacion;
+                $fechaCita = new \DateTimeImmutable((string) $cita['fecha_hora']);
+                $ahora = new \DateTimeImmutable('now');
+                $segundosRestantes = $fechaCita->getTimestamp() - $ahora->getTimestamp();
+
+                if ($segundosRestantes < ($horasMin * 3600)) {
+                    return $this->json($response, [
+                        'error' => 'Las citas solo pueden cancelarse con al menos ' . $horasMin . ' horas de anticipación.'
+                    ], 422);
+                }
+            }
+
+            $upstream = $dataService->patch('citas/cancel/' . rawurlencode((string) $id));
+            return $this->proxyResponse($response, $upstream);
+        } catch (ConnectException) {
+            return $this->json($response, ['error' => 'El servicio de datos no está disponible.'], 502);
+        } catch (RequestException) {
+            return $this->json($response, ['error' => 'No se pudo consultar el servicio de datos.'], 502);
+        }
+    }
+
+    public function updateEstado(Request $request, Response $response, array $args): Response
+    {
+        $claims = $this->getClaims($request);
+        if ($claims['rol_id'] === 3) {
+            return $this->json($response, ['error' => 'Un paciente no puede cambiar el estado de la cita.'], 403);
+        }
+
+        $validator = new CitasValidator();
+        $id = $args['id'] ?? null;
+        $idErrors = $validator->validateId($id);
+        if ($idErrors !== []) {
+            return $this->json($response, ['errors' => $idErrors], 422);
+        }
+
+        $body = $this->readBody($request);
+        $data = json_decode($body, true);
+        if (!is_array($data) || json_last_error() !== JSON_ERROR_NONE) {
+            return $this->json($response, ['errors' => ['body' => 'Debe enviar un objeto JSON válido.']], 422);
+        }
+
+        $errors = $validator->validateEstado($data);
+        if ($errors !== []) {
+            return $this->json($response, ['errors' => $errors], 422);
+        }
+
+        try {
+            $dataService = $this->container->get(DataService::class);
+            $upstream = $dataService->patch('citas/estado/' . rawurlencode((string) $id), json_encode($data, JSON_THROW_ON_ERROR));
+            return $this->proxyResponse($response, $upstream);
+        } catch (ConnectException) {
+            return $this->json($response, ['error' => 'El servicio de datos no está disponible.'], 502);
+        } catch (RequestException) {
+            return $this->json($response, ['error' => 'No se pudo consultar el servicio de datos.'], 502);
+        }
+    }
+
+    public function delete(Request $request, Response $response, array $args): Response
+    {
+        $claims = $this->getClaims($request);
+        if ($claims['rol_id'] !== 1) {
+            return $this->json($response, ['error' => 'Solo un administrador puede eliminar citas.'], 403);
+        }
+
+        $validator = new CitasValidator();
+        $id = $args['id'] ?? null;
+        $idErrors = $validator->validateId($id);
+        if ($idErrors !== []) {
+            return $this->json($response, ['errors' => $idErrors], 422);
+        }
+
+        try {
+            $dataService = $this->container->get(DataService::class);
+            $upstream = $dataService->delete('citas/' . rawurlencode((string) $id));
+            return $this->proxyResponse($response, $upstream);
+        } catch (ConnectException) {
+            return $this->json($response, ['error' => 'El servicio de datos no está disponible.'], 502);
+        } catch (RequestException) {
+            return $this->json($response, ['error' => 'No se pudo consultar el servicio de datos.'], 502);
+        }
+    }
+
+    private function getClaims(Request $request): array
+    {
+        $token = $request->getAttribute('token');
+        $sub = 0;
+        $rolId = 0;
+
+        if (is_object($token)) {
+            $sub = (int) ($token->sub ?? 0);
+            $rolId = (int) ($token->rol_id ?? 0);
+        } elseif (is_array($token)) {
+            $sub = (int) ($token['sub'] ?? 0);
+            $rolId = (int) ($token['rol_id'] ?? 0);
+        }
+
+        return ['sub' => $sub, 'rol_id' => $rolId];
+    }
+
+    private function readById(Response $response, mixed $id, string $field, string $path): Response {
         $errors = (new CitasValidator())->validateId($id, $field);
         if ($errors !== []) {
             return $this->json($response, ['errors' => $errors], 422);
@@ -100,14 +269,12 @@ final class Citas
         }
     }
 
-    private function readBody(Request $request): string
-    {
+    private function readBody(Request $request): string {
         $request->getBody()->rewind();
         return (string) $request->getBody();
     }
 
-    private function normalize(array $data): array
-    {
+    private function normalize(array $data): array {
         foreach (['paciente_id', 'medico_id'] as $field) {
             if (array_key_exists($field, $data)) {
                 $data[$field] = (int) $data[$field];
@@ -127,16 +294,14 @@ final class Citas
         return $data;
     }
 
-    private function proxyResponse(Response $response, Response $upstream): Response
-    {
+    private function proxyResponse(Response $response, Response $upstream): Response {
         $response->getBody()->write((string) $upstream->getBody());
         return $response
             ->withHeader('Content-Type', $upstream->getHeaderLine('Content-Type') ?: 'application/json; charset=utf-8')
             ->withStatus($upstream->getStatusCode());
     }
 
-    private function json(Response $response, array $payload, int $status): Response
-    {
+    private function json(Response $response, array $payload, int $status): Response {
         $response->getBody()->write(json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
         return $response
             ->withHeader('Content-Type', 'application/json; charset=utf-8')

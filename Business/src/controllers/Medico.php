@@ -53,6 +53,10 @@ class Medico {
     }
 
     public function create(Request $request, Response $response, array $args): Response {
+        $claims = $this->getClaims($request);
+        if ($claims['rol_id'] !== 1) {
+            return $this->json($response, ['error' => 'Solo un administrador puede registrar médicos.'], 403);
+        }
         try {
             $request->getBody()->rewind();
             $body = (string) $request->getBody();
@@ -80,10 +84,36 @@ class Medico {
     }
 
     public function update(Request $request, Response $response, array $args): Response {
+        $claims = $this->getClaims($request);
+        if ($claims['rol_id'] === 3) {
+            return $this->json($response, ['error' => 'Acceso denegado.'], 403);
+        }
+
         try {
             $dataService = $this->container->get(DataService::class);
+
+            if ($claims['rol_id'] === 2) {
+                $medicoActual = $dataService->get('medicos/' . rawurlencode($args['id']));
+                $datosMedico = json_decode((string) $medicoActual->getBody(), true);
+                if (!is_array($datosMedico) || (int) ($datosMedico['usuario_id'] ?? 0) !== $claims['sub']) {
+                    return $this->json($response, ['error' => 'Solo puede modificar su propio perfil.'], 403);
+                }
+            }
+
+            $request->getBody()->rewind();
             $body = (string) $request->getBody();
-            $upstream = $dataService->put('medicos/' . rawurlencode($args['id']), $body);
+            $data = json_decode($body, true);
+
+            if (!is_array($data) || json_last_error() !== JSON_ERROR_NONE) {
+                return $this->json($response, ['errors' => ['body' => 'Debe enviar un objeto JSON válido']], 422);
+            }
+
+            $errors = (new MedicoValidator())->validateUpdate($data);
+            if ($errors !== []) {
+                return $this->json($response, ['errors' => $errors], 422);
+            }
+
+            $upstream = $dataService->put('medicos/' . rawurlencode($args['id']), json_encode($data, JSON_THROW_ON_ERROR));
 
             return $this->proxy($response, $upstream);
 
@@ -96,6 +126,11 @@ class Medico {
     }
 
     public function delete(Request $request, Response $response, array $args): Response {
+        $claims = $this->getClaims($request);
+        if ($claims['rol_id'] !== 1) {
+            return $this->json($response, ['error' => 'Solo un administrador puede eliminar médicos.'], 403);
+        }
+
         try {
             $dataService = $this->container->get(DataService::class);
             
@@ -111,6 +146,22 @@ class Medico {
         }
     }  
 
+    private function getClaims(Request $request): array {
+        $token = $request->getAttribute('token');
+        $sub = 0;
+        $rolId = 0;
+
+        if (is_object($token)) {
+            $sub = (int) ($token->sub ?? 0);
+            $rolId = (int) ($token->rol_id ?? 0);
+        } elseif (is_array($token)) {
+            $sub = (int) ($token['sub'] ?? 0);
+            $rolId = (int) ($token['rol_id'] ?? 0);
+        }
+
+        return ['sub' => $sub, 'rol_id' => $rolId];
+    }
+    
     private function proxy(Response $response, Response $upstream): Response {
         // Reenvía la respuesta de la capa de datos tal cual (aunque no sea JSON válido)
         $response->getBody()->write((string) $upstream->getBody());
