@@ -343,6 +343,14 @@ class Citas
             return $this->json($response, ['error' => 'Estado invalido.'], 422);
         }
 
+        if ($nuevoEstado === 'Completada') {
+            $fechaCita = new \DateTimeImmutable((string) $cita->fecha_hora);
+            $ahora = new \DateTimeImmutable('now');
+            if ($fechaCita > $ahora) {
+                return $this->json($response, ['error' => 'No se puede marcar una cita como atentidad antes de fecha y hora.'], 422);
+            }
+        }
+
         $cita->estado = $nuevoEstado;
         $cita->save();
 
