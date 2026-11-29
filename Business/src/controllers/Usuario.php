@@ -15,8 +15,8 @@ final class Usuario {
     public function __construct(private ContainerInterface $container) {}
 
     public function cambiarPassword(Request $request, Response $response, array $args): Response {
-        $targetId = (int) ($args['id'] ?? 0);
         $claims = $this->getClaims($request);
+        $targetId = isset($args['id']) ? (int) $args['id'] : $claims['sub'];
 
         if ($targetId < 1 || $claims['sub'] !== $targetId) {
             return $this->json($response, ['error' => 'Solo puede cambiar su propia contraseña.'], 403);
