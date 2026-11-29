@@ -10,15 +10,13 @@ use Psr\Container\ContainerInterface;
 class Paciente {
   
 
-    public function __construct(private ContainerInterface $container) {
-        
-    }
+    public function __construct(private ContainerInterface $container) {}
 
     public function read(Request $request, Response $response, array $args): Response {
         $this->container->get('eloquent');
         if (isset($args['id'])) {
             $paciente = PacienteModel::query()
-                ->select(['id', 'cedula', 'nombre_completo', 'fecha_nacimiento', 'telefono'])
+                ->select(['id', 'usuario_id', 'cedula', 'nombre_completo', 'fecha_nacimiento', 'telefono'])
                 ->find($args['id']);
             if ($paciente === null) {
                 return $this->json($response, ['error' => 'Paciente no encontrado.'], 404);
@@ -53,6 +51,7 @@ class Paciente {
         $query = PacienteModel::query()
             ->select([
                 'pacientes.id',
+                'pacientes.usuario_id',
                 'pacientes.cedula',
                 'pacientes.nombre_completo',
                 'pacientes.fecha_nacimiento',
@@ -218,6 +217,7 @@ class Paciente {
             // Verificar si el paciente tiene citas asignadas
             $citasCount = $eloquent->table('citas')
                 ->where('paciente_id', $paciente->id)
+                ->where('estado', 'Programada')
                 ->count();
 
             if ($citasCount > 0) {
