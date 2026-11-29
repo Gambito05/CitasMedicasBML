@@ -260,7 +260,7 @@ class Citas
         }
 
         if ($cita->estado !== 'Programada') {
-            return $this->json($response, ['error' => 'Solo se pueden modificar citas Programadas.'], 409)
+            return $this->json($response, ['error' => 'Solo se pueden modificar citas Programadas.'], 409);
         }
 
         $data = $request->getParsedBody();

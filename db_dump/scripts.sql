@@ -94,7 +94,7 @@ BEGIN
 
     IF v_existe_medico > 0 THEN
         SET p_resultado = 'Error: El médico ya tiene una cita en ese horario.';
-    ELSE IF v_existe_paciente > 0 THEN
+    ELSEIF v_existe_paciente > 0 THEN
         SET p_resultado = 'Error: El paciente ya tiene una cita en ese horario.';
     ELSE
         INSERT INTO citas (paciente_id, medico_id, fecha_hora, motivo)
@@ -152,7 +152,7 @@ INSERT INTO usuarios (username, password, rol_id, activo) VALUES
     ('paciente2','$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi',3,1);
 
 INSERT INTO administradores (usuario_id, nombre_completo) VALUES
-    (1. 'Hernán Rodriguez Torres'),
+    (1, 'Hernán Rodriguez Torres'),
     (2, 'Kattia Villalobos Segura');
 
 INSERT INTO medicos (usuario_id, especialidad_id, nombre_completo, licencia, telefono) VALUES
