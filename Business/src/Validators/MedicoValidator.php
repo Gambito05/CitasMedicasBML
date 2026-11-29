@@ -62,4 +62,32 @@ final class MedicoValidator {
 
         return $errores;
     }
+
+    public function validateUpdate(array $data): array {
+        $errores = [];
+        $camposEditables = ['especialidad_id', 'nombre_completo', 'licencia', 'telefono'];
+        $reglas = $this->reglas();
+
+        $hayCampos = false;
+        foreach ($camposEditables as $campo) {
+            if (!array_key_exists($campo, $data)) {
+                continue;
+            }
+            $hayCampos = true;
+            $valor = $data[$campo];
+
+            if ($campo === 'telefono' && ($valor === null || $valor === '')) {
+                continue;
+            }
+            if ($reglas[$campo]['regla']->validate($valor)->hasFailed()) {
+                $errores[$campo] = $reglas[$campo]['mensaje'];
+            }
+        }
+
+        if (!$hayCampos) {
+            $errores['body'] = 'Debe enviar al menos un campo válido para actualizar.';
+        }
+
+        return $errores;
+    }
 }

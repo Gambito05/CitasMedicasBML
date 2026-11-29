@@ -78,6 +78,17 @@ final class CitasValidator
         return $errors;
     }
 
+    public function validateEstado(array $data): array {
+        $estado = $data['estado'] ?? null;
+        $permitidos = ['Programada', 'Completada', 'Cancelada'];
+
+        if (!is_string($estado) || !in_array($estado, $permitidos, true)) {
+            return ['estado' => 'El estado debe ser Programada, Completada o Cancelada.'];
+        }
+
+        return [];
+    }
+
     private function isValidDateTime(mixed $value): bool
     {
         if (!is_string($value)) {
