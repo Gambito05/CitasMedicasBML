@@ -65,4 +65,8 @@ export class MedicoService {
       return this.http.post<any>(`${_SERVIDOR}/medicos`, datos);
     }
   }
+
+  listarTodos() {
+    return this.http.get<{ data: MedicoModel[] } | MedicoModel[]>(`${_SERVIDOR}/medicos`);
+  }
 }
