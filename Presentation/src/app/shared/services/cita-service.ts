@@ -29,7 +29,7 @@ export class CitaService {
     private readonly triggerMisCitas = signal<number>(0);
     private readonly http = inject(HttpClient);
     
-      // Listado paginado con filtros (para Admin)
+      
     readonly citas = httpResource<RespuestaCitas>(() => {
         const parametros = this.parametros();
         const { offset, limit } = this.pagina();
@@ -43,10 +43,10 @@ export class CitaService {
         };
     });
     
-      // Listado propio (para Médico y Paciente via /citas/mis-citas)
+      
     readonly misCitas = httpResource<RespuestaCitas | CitaModel[]>(() => {
         const activo = this.modoMisCitas();
-        this.triggerMisCitas(); // dependencia reactiva para recargar
+        this.triggerMisCitas(); 
         if (!activo) {
             return undefined;
         }
