@@ -7,22 +7,18 @@ use App\Validators\CitasValidator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-final class CitasValidatorTest extends TestCase
-{
+final class CitasValidatorTest extends TestCase {
     private CitasValidator $validator;
 
-    protected function setUp(): void
-    {
+    protected function setUp(): void {
         $this->validator = new CitasValidator();
     }
 
-    public function testAcceptsAValidAppointment(): void
-    {
+    public function testAcceptsAValidAppointment(): void {
         self::assertSame([], $this->validator->validateCreate($this->validAppointment()));
     }
 
-    public function testAcceptsAnAppointmentWithoutOptionalReason(): void
-    {
+    public function testAcceptsAnAppointmentWithoutOptionalReason(): void {
         $appointment = $this->validAppointment();
         unset($appointment['motivo']);
 
@@ -30,16 +26,14 @@ final class CitasValidatorTest extends TestCase
     }
 
     #[DataProvider('invalidCreateFieldProvider')]
-    public function testRejectsInvalidAppointmentFields(string $field, mixed $value): void
-    {
+    public function testRejectsInvalidAppointmentFields(string $field, mixed $value): void {
         $appointment = $this->validAppointment();
         $appointment[$field] = $value;
 
         self::assertArrayHasKey($field, $this->validator->validateCreate($appointment));
     }
 
-    public static function invalidCreateFieldProvider(): array
-    {
+    public static function invalidCreateFieldProvider(): array {
         return [
             'non-positive patient ID' => ['paciente_id', 0],
             'non-numeric doctor ID' => ['medico_id', 'abc'],
@@ -49,37 +43,31 @@ final class CitasValidatorTest extends TestCase
         ];
     }
 
-    public function testAcceptsAValidPartialUpdate(): void
-    {
+    public function testAcceptsAValidPartialUpdate(): void {
         self::assertSame([], $this->validator->validateUpdate(['motivo' => 'Consulta']));
     }
 
-    public function testRejectsAnUpdateWithoutAllowedFields(): void
-    {
+    public function testRejectsAnUpdateWithoutAllowedFields(): void {
         self::assertArrayHasKey('body', $this->validator->validateUpdate([]));
     }
 
-    public function testRejectsAnUpdateWithOnlyUnsupportedFields(): void
-    {
+    public function testRejectsAnUpdateWithOnlyUnsupportedFields(): void {
         $errors = $this->validator->validateUpdate(['id' => 5]);
 
         self::assertArrayHasKey('id', $errors);
         self::assertArrayHasKey('body', $errors);
     }
 
-    public function testAcceptsAValidPositiveId(): void
-    {
+    public function testAcceptsAValidPositiveId(): void {
         self::assertSame([], $this->validator->validateId('42', 'paciente_id'));
     }
 
     #[DataProvider('invalidIdProvider')]
-    public function testRejectsInvalidIds(mixed $id): void
-    {
+    public function testRejectsInvalidIds(mixed $id): void {
         self::assertArrayHasKey('id', $this->validator->validateId($id));
     }
 
-    public static function invalidIdProvider(): array
-    {
+    public static function invalidIdProvider(): array {
         return [
             'zero' => [0],
             'negative' => [-1],
@@ -89,8 +77,24 @@ final class CitasValidatorTest extends TestCase
         ];
     }
 
-    private function validAppointment(): array
-    {
+    public function testAcceptsValidEstado(): void {
+     self::assertSame([], $this->validator->validateEstado(['estado' => 'Completada']));
+     self::assertSame([], $this->validator->validateEstado(['estado' => 'Cancelada']));
+ }
+
+ public function testRejectsInvalidEstado(): void {
+     self::assertArrayHasKey('estado', $this->validator->validateEstado(['estado' => 'Invalido']));
+     self::assertArrayHasKey('estado', $this->validator->validateEstado([]));
+ }
+
+ public function testRejectsReasonOver500Characters(): void {
+     $appointment = $this->validAppointment();
+     $appointment['motivo'] = str_repeat('a', 501);
+
+     self::assertArrayHasKey('motivo', $this->validator->validateCreate($appointment));
+ }
+
+    private function validAppointment(): array {
         return [
             'paciente_id' => 1,
             'medico_id' => 2,
