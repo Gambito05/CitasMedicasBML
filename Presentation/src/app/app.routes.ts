@@ -14,15 +14,30 @@ export const routes: Routes = [
         .then(m => m.Login)
     },
     { path: 'medico',
-        canActivate: [authGuard], data: {roles: [Roles.Admin]},  //Solo admin (el backend solo le permite a él crear/editar médicos)
+        canActivate: [authGuard], data: {roles: [Roles.Admin]},
         loadComponent: () => import('./components/medico-component/medico-component')
         .then(m => m.MedicoComponent)
     },
     { path: 'paciente',
-        canActivate: [authGuard], data: {roles: [Roles.Admin, Roles.Medico]},  //Solo admin y medico
+        canActivate: [authGuard], data: {roles: [Roles.Admin]},
         loadComponent: () => import('./components/paciente-component/paciente-component')
         .then(m => m.PacienteComponent)
-    },    
+    },
+    { path: 'administrador',
+        canActivate: [authGuard], data: { roles: [Roles.Admin] },
+        loadComponent: () => import('./components/admin-component/admin-component')
+        .then((m) => m.AdminComponent),
+    },
+    { path: 'citas',
+        canActivate: [authGuard], data: { roles: [Roles.Admin, Roles.Medico, Roles.Paciente] },
+        loadComponent: () => import('./components/citas-component/citas-component')
+        .then((m) => m.CitasComponent),
+    },
+    { path: 'changePassw',
+        canActivate: [authGuard], data: { roles: [Roles.Admin, Roles.Medico, Roles.Paciente] },
+        loadComponent: () => import('./components/forms/frm-cambiar-password/frm-cambiar-password')
+        .then((m) => m.FrmCambiarPassword),
+    },   
     { path: '403', loadComponent: () => import ('./components/error403-component/error403-component')
         .then(m => m.Error403Component)
     },

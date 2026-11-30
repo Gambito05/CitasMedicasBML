@@ -48,11 +48,11 @@ export class App {
   );
   menuItems = signal<MenuItem[]>([
     // rol: roles que ven la opción (deben coincidir con data.roles de app.routes.ts)
-    {label: 'Inicio', icon: 'home', route:'home', rol :[Roles.Admin, Roles.Medico, Roles.Paciente]},
-    {label: 'Medicos', icon: 'group', route:'medico', rol : [Roles.Admin]},
-    {label: 'Pacientes', icon: 'person', route:'paciente', rol :[Roles.Admin, Roles.Medico]},
-    {label: 'Nueva Cita', icon: 'calendar_month', route:'cita', rol :[Roles.Admin, Roles.Medico, Roles.Paciente]},
-    {label: 'Cancelar Cita', icon: 'event_busy', route: 'cancelarcita', rol: [Roles.Admin, Roles.Medico, Roles.Paciente]}
+    { label: 'Inicio', icon: 'home', route: 'home', rol: [Roles.Admin, Roles.Medico, Roles.Paciente] },
+    { label: 'Médicos', icon: 'medical_services', route: 'medico', rol: [Roles.Admin] },
+    { label: 'Pacientes', icon: 'person', route: 'paciente', rol: [Roles.Admin] },
+    { label: 'Administrativos', icon: 'admin_panel_settings', route: 'administrador', rol: [Roles.Admin] },
+    { label: 'Citas', icon: 'calendar_month', route: 'citas', rol: [Roles.Admin, Roles.Medico, Roles.Paciente] },  
   ]);
   loggout(){
     this.authService.loggout();
