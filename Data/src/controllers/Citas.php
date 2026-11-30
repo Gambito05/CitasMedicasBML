@@ -191,6 +191,14 @@ class Citas
             $reason = null;
         }
 
+        $fechaCita = new \DateTimeImmutable($dateTime);
+        $ahora = new \DateTimeImmutable('now');
+        if ($fechaCita <= $ahora) {
+            return $this->json($response, [
+                'error' => 'La fecha y hora de la cita deben ser posteriores a la fecha actual.',
+            ], 422);
+        }
+
         try {
             $eloquent->connection()->statement(
                 'CALL sp_crear_cita(?, ?, ?, ?, @resultado)',
@@ -270,6 +278,14 @@ class Citas
         $updatedDoctorId = $changes['medico_id'] ?? $cita->medico_id;
         $updatedPatientId = $changes['paciente_id'] ?? $cita->paciente_id;
         $updatedDateTime = $changes['fecha_hora'] ?? $cita->fecha_hora;
+
+        $fechaCita = new \DateTimeImmutable((string) $updatedDateTime);
+        $ahora = new \DateTimeImmutable('now');
+        if ($fechaCita <= $ahora) {
+            return $this->json($response, [
+                'error' => 'La fecha y hora de la cita deben ser posteriores a la fecha actual.',
+            ], 422);
+        }
 
         if (
             CitasModel::query()

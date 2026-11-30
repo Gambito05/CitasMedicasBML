@@ -5,7 +5,7 @@
   <form id="frmPaciente" [formRoot]="frmPaciente" class="grid gap-4 py-2">
     <mat-form-field appearance="outline">
       <mat-label>Cédula</mat-label>
-      <input matInput placeholder="1-1111-1111" [formField]="frmPaciente.cedula" [readonly]="isInfo" />
+      <input matInput placeholder="1-1111-1111" [formField]="frmPaciente.cedula" />
       @if (frmPaciente.cedula().touched() && frmPaciente.cedula().invalid()) {
         @for (error of frmPaciente.cedula().errors(); track error.kind) {
           <mat-error>{{ error.message }}</mat-error>
@@ -15,7 +15,7 @@
 
     <mat-form-field appearance="outline">
       <mat-label>Nombre completo</mat-label>
-      <input matInput placeholder="Nombre del paciente" [formField]="frmPaciente.nombre_completo" [readonly]="isInfo" />
+      <input matInput placeholder="Nombre del paciente" [formField]="frmPaciente.nombre_completo" />
       @if (frmPaciente.nombre_completo().touched() && frmPaciente.nombre_completo().invalid()) {
         @for (error of frmPaciente.nombre_completo().errors(); track error.kind) {
           <mat-error>{{ error.message }}</mat-error>
@@ -25,7 +25,7 @@
 
     <mat-form-field appearance="outline">
       <mat-label>Fecha de nacimiento</mat-label>
-      <input matInput type="date" [formField]="frmPaciente.fecha_nacimiento" [readonly]="isInfo" />
+      <input matInput type="date" [formField]="frmPaciente.fecha_nacimiento" />
       @if (frmPaciente.fecha_nacimiento().touched() && frmPaciente.fecha_nacimiento().invalid()) {
         @for (error of frmPaciente.fecha_nacimiento().errors(); track error.kind) {
           <mat-error>{{ error.message }}</mat-error>
@@ -35,7 +35,7 @@
 
     <mat-form-field appearance="outline">
       <mat-label>Teléfono</mat-label>
-      <input matInput placeholder="8888-8888" [formField]="frmPaciente.telefono!" [readonly]="isInfo" />
+      <input matInput placeholder="8888-8888" [formField]="frmPaciente.telefono!" />
       @if (frmPaciente.telefono!().touched() && frmPaciente.telefono!().invalid()) {
         @for (error of frmPaciente.telefono!().errors(); track error.kind) {
           <mat-error>{{ error.message }}</mat-error>

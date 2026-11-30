@@ -165,14 +165,16 @@ final class Citas {
                 return $this->proxyResponse($response, $citaResp);
             }
 
-            $cita = json_decode((string) $citaResp->getBody(), true);
+            $rawCita = json_decode((string) $citaResp->getBody(), true);
+            $cita = is_array($rawCita) ? ($rawCita['data'] ?? $rawCita) : null;
             if (!is_array($cita)) {
                 return $this->json($response, ['error' => 'No se pudo leer la información de la cita.'], 502);
             }
 
             if ($claims['rol_id'] === 3) {
                 $pacienteResp = $dataService->get('pacientes/' . (int) ($cita['paciente_id'] ?? 0));
-                $paciente = json_decode((string) $pacienteResp->getBody(), true);
+                $rawPaciente = json_decode((string) $pacienteResp->getBody(), true);
+                $paciente = is_array($rawPaciente) ? ($rawPaciente['data'] ?? $rawPaciente) : null;
                 if (!is_array($paciente) || (int) ($paciente['usuario_id'] ?? 0) !== $claims['sub']) {
                     return $this->json($response, ['error' => 'Solo puede cancelar sus propias citas.'], 403);
                 }
@@ -231,7 +233,8 @@ final class Citas {
             if ($citaResp->getStatusCode() !== 200) {
                 return $this->proxyResponse($response, $citaResp);
             }
-            $cita = json_decode((string) $citaResp->getBody(), true);
+            $rawCita = json_decode((string) $citaResp->getBody(), true);
+            $cita = is_array($rawCita) ? ($rawCita['data'] ?? $rawCita) : null;
             if (!is_array($cita) || (int) ($cita['medico_usuario_id'] ?? 0) !== $claims['sub']) {
                 return $this->json($response, ['error' => 'Solo puede marcar como atendidas sus propias citas.'], 403);
             }
@@ -317,7 +320,8 @@ final class Citas {
             $claims = $this->getClaims($request);
 
             if ($rolPropietario !== null && $claims['rol_id'] === $rolPropietario && $upstream->getStatusCode() === 200) {
-                $body = json_decode((string) $upstream->getBody(), true);
+                $rawBody = json_decode((string) $upstream->getBody(), true);
+                $body = is_array($rawBody) ? ($rawBody['data'] ?? $rawBody) : null;
                 if (!is_array($body) || (int) ($body['usuario_id'] ?? 0) !== $claims['sub']) {
                     return $this->json($response, ['error' => 'Solo puede consultar sus propias citas.'], 403);
                 }
